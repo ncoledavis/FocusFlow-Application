@@ -8,17 +8,20 @@ struct RootView: View {
     private let taskRepository: TaskRepository
     private let linkRepository: LinkRepository
     private let notificationService: NotificationService
+    private let calendarService: CalendarService
 
     init(
         authService: AuthService,
         taskRepository: TaskRepository,
         linkRepository: LinkRepository,
-        notificationService: NotificationService
+        notificationService: NotificationService,
+        calendarService: CalendarService
     ) {
         self.authService = authService
         self.taskRepository = taskRepository
         self.linkRepository = linkRepository
         self.notificationService = notificationService
+        self.calendarService = calendarService
         _session = StateObject(wrappedValue: SessionViewModel(authService: authService))
     }
 
@@ -29,7 +32,8 @@ struct RootView: View {
                     user: user,
                     taskRepository: taskRepository,
                     linkRepository: linkRepository,
-                    notificationService: notificationService
+                    notificationService: notificationService,
+                    calendarService: calendarService
                 )
                 .id(user.id)
                     .environmentObject(session)
@@ -46,7 +50,8 @@ struct RootView: View {
         authService: MockAuthService(),
         taskRepository: MockTaskRepository(),
         linkRepository: MockLinkRepository(),
-        notificationService: MockNotificationService()
+        notificationService: MockNotificationService(),
+        calendarService: CalendarService(providers: [MockCalendarProvider()])
     )
 }
 
@@ -57,6 +62,7 @@ struct RootView: View {
         ),
         taskRepository: MockTaskRepository(),
         linkRepository: MockLinkRepository(),
-        notificationService: MockNotificationService()
+        notificationService: MockNotificationService(),
+        calendarService: CalendarService(providers: [MockCalendarProvider()])
     )
 }

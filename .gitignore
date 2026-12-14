@@ -26,3 +26,7 @@ firestore-tests/node_modules/
 firestore-debug.log
 firestore-tests/firestore-debug.log
 firestore-tests/ui-debug.log
+
+# Per-developer build settings and the plist XcodeGen generates
+Config/Local.xcconfig
+Config/Info.plist
