@@ -120,17 +120,17 @@ Login: email/password in Task 2, with Google Sign-In added in Task 8 for calenda
 - Note: the updated `firestore.rules` must be published for the live backend. `firestore-tests/` runs the rules against the local Firestore emulator (`cd firestore-tests && npm install && npm test`).
 - Estimated effort: about 3 hours.
 ### Task 8: Calendar integration layer (mock + real adapters)
-- [ ] 8.1 Define the CalendarProvider protocol: requestAccess, fetchEvents(in:), and a shared CalendarEvent model.
-- [ ] 8.2 Implement MockCalendarProvider with sample events for the demo.
-- [ ] 8.3 Build a CalendarService that aggregates providers behind one interface with a selectable active provider.
-- [ ] 8.4 Add Info.plist NSCalendarsFullAccessUsageDescription.
-- [ ] 8.5 Implement EventKitCalendarProvider (iOS 17 full-access read, map EKEvent to CalendarEvent).
-- [ ] 8.6 Set up the Google OAuth client + consent screen; add GoogleSignIn via SPM.
-- [ ] 8.7 Implement GoogleCalendarProvider (sign-in + Calendar readonly API, map to CalendarEvent).
-- [ ] 8.8 Build a basic calendar screen that lists events from the active (mock) provider.
-- [ ] 8.9 Write CalendarService tests against the mock for merge/sort; structure adapters for integration testing.
+- [x] 8.1 Define the CalendarProvider protocol: requestAccess, fetchEvents(in:), and a shared CalendarEvent model.
+- [x] 8.2 Implement MockCalendarProvider with sample events for the demo.
+- [x] 8.3 Build a CalendarService that aggregates providers behind one interface with a selectable active provider.
+- [x] 8.4 Add Info.plist NSCalendarsFullAccessUsageDescription.
+- [x] 8.5 Implement EventKitCalendarProvider (iOS 17 full-access read, map EKEvent to CalendarEvent).
+- [~] 8.6 Set up the Google OAuth client + consent screen; add GoogleSignIn via SPM. _(SPM and app-side config done; enabling the Calendar API and the consent screen are console steps, see README "Google Calendar setup")_
+- [x] 8.7 Implement GoogleCalendarProvider (sign-in + Calendar readonly API, map to CalendarEvent).
+- [x] 8.8 Build a basic calendar screen that lists events from the active (mock) provider.
+- [x] 8.9 Write CalendarService tests against the mock for merge/sort; structure adapters for integration testing.
 - Demo: calendar screen shows mock events; flipping the provider flag pulls real Apple events on a device.
-
+- Note: the demo calendar is the default and needs no permissions. Apple Calendar asks for read access the first time you tap Connect. Google Calendar needs the setup in the README; `Config/Local.xcconfig` (gitignored) holds `GOOGLE_REVERSED_CLIENT_ID`.
 ### Task 9: Calendar-aware task view and polish
 - [ ] 9.1 Build a day/timeline view model that merges calendar events with fixed-time tasks into one sorted list.
 - [ ] 9.2 Build the timeline UI showing events and scheduled tasks together.

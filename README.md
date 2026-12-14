@@ -13,6 +13,7 @@ See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the full product plan, architecture, 
 - **Task 5 — Overdue handling and notifications: code complete.** When a task's time runs out the app shows a "Still working on this?" prompt (Add more time / Mark done / Skip) and a "Time's up" notification fires if the app isn't open. Real notification delivery still needs a manual check on your device.
 - **Task 6 — Supporter linking: code complete.** An owner can invite a supporter with a one-time code, and the supporter joins by entering it. Both sides see the link, and the owner can change the permission or remove the supporter (see [Task 6](#task-6--supporter-linking-task-6)).
 - **Task 7 — Role-based permissions: code complete.** A supporter sees and works on the owner's list within the permission they were given (view / add / edit priority and order), enforced in the app and in the Firestore rules. **Publish the updated `firestore.rules` before using the live backend** (see [Task 7](#task-7--role-based-permissions-task-6)).
+- **Task 8 — Calendar integration layer: code complete.** A Calendar tab shows one day's events from a chosen source: a demo calendar (default), Apple Calendar through EventKit, or Google Calendar. Apple is verified on the simulator; Google sign-in starts correctly but reading a real Google calendar still needs your Google Cloud setup (see [Google Calendar setup](#google-calendar-setup)).
 
 ## Getting started
 
@@ -36,27 +37,45 @@ The app compiles and runs without any Firebase configuration: when no `GoogleSer
 
 Once the plist is present, `FirebaseConfig` configures Firebase at launch and the app uses `FirebaseAuthService` automatically. In DEBUG builds it logs `Firebase configured ✓` so you can confirm the plist was picked up.
 
+### Google Calendar setup
+
+The Calendar tab works with no setup: the demo calendar is the default, and Apple Calendar only needs you to tap **Connect** and allow access. Reading a **Google** calendar needs these one-time steps in the Google Cloud project that your Firebase project already uses. The console's menu names change from time to time, so if a label differs, look for the same idea.
+
+1. **OAuth client.** Firebase creates one when it sets up the project, and its ID is the `CLIENT_ID` in your `GoogleService-Info.plist`. If your plist has no `CLIENT_ID`, turn on Google sign-in (Firebase console → Authentication → Sign-in method → Google) and download the plist again.
+2. **Turn on the Calendar API.** [Google Cloud console](https://console.cloud.google.com/) → pick the same project → APIs & Services → Library → "Google Calendar API" → Enable. Until you do, the app shows "The Google Calendar API isn't turned on for this Google Cloud project".
+3. **Consent screen.** In the project's OAuth consent screen settings (Google Auth Platform), add the scope `https://www.googleapis.com/auth/calendar.readonly` under Data Access, and while the app is in Testing add your own Google account as a test user. This is a sensitive scope, so Google shows an "unverified app" warning until the app goes through Google's verification; that's fine for development.
+4. **URL scheme.** Google sign-in returns to the app through a URL scheme that must be registered. Create `Config/Local.xcconfig` (it's gitignored) containing:
+
+   ```
+   GOOGLE_REVERSED_CLIENT_ID = <the REVERSED_CLIENT_ID value from your GoogleService-Info.plist>
+   ```
+
+   then run `xcodegen generate`. Without it the app still builds, using a placeholder, and the Calendar tab says why Google can't be used yet.
+5. Open the **Calendar** tab → the calendar icon (top left) → **Google Calendar** → **Connect**.
+
 ## Project structure
 
 ```
 FocusFlow/
   App/          FocusFlowApp.swift (entry point), FirebaseConfig.swift (conditional Firebase startup)
-  Views/        RootView (session router), AuthView, HomeView (Focus / Tasks / Support tabs), FocusView, FocusCardView,
+  Views/        RootView (session router), AuthView, HomeView (Focus / Tasks / Calendar / Support tabs), FocusView, FocusCardView,
                 CountdownRingView, CountdownFormatter, OverduePromptView, TaskListView, AddTaskView, ErrorBanner,
-                SupportView, InviteSupporterView, JoinWithCodeView, SupportedOwnerTasksView
+                SupportView, InviteSupporterView, JoinWithCodeView, SupportedOwnerTasksView, CalendarView
   ViewModels/   AuthViewModel, SessionViewModel, TaskListViewModel, TaskListAccess, FocusViewModel,
-                SupportLinksViewModel, ErrorMessage
-  Models/       Enums, AppUser, TaskItem, SupporterLink, InviteCode, CalendarEvent
-  Services/     Protocols: AuthService (+ AuthError), TaskRepository, LinkRepository, CalendarProvider, NotificationService
+                SupportLinksViewModel, CalendarViewModel, ErrorMessage
+  Models/       Enums, AppUser, TaskItem, SupporterLink, InviteCode, CalendarEvent, CalendarTypes
+  Services/     Protocols: AuthService (+ AuthError), TaskRepository, LinkRepository, CalendarProvider, NotificationService;
+                CalendarService
   Adapters/     FirebaseAuthService, MockAuthService, FirestoreTaskRepository, MockTaskRepository,
-                FirestoreLinkRepository, MockLinkRepository, UserNotificationService, MockNotificationService
-                (EventKit/Google adapters — later tasks)
+                FirestoreLinkRepository, MockLinkRepository, UserNotificationService, MockNotificationService,
+                MockCalendarProvider, EventKitCalendarProvider, GoogleCalendarProvider, GoogleSignInAuthorizer
   Resources/    GoogleService-Info.plist goes here (gitignored; download from the Firebase console)
-FocusFlowTests/ Model Codable, TaskItem time model, AuthViewModel/session, TaskListViewModel, FocusViewModel (incl. expiry and notifications), countdown formatter, notification service, invite codes, support links, task-list access, Firestore mapping tests
+FocusFlowTests/ Model Codable, TaskItem time model, AuthViewModel/session, TaskListViewModel, FocusViewModel (incl. expiry and notifications), countdown formatter, notification service, invite codes, support links, task-list access, calendar (service, view model, EventKit, Google), Firestore mapping tests
 firestore.rules Firestore security rules for tasks, links and invites
 firebase.json   Points the Firebase emulator at firestore.rules
 firestore-tests/ Node tests that run the rules against the local Firestore emulator
-project.yml     XcodeGen project spec (incl. Firebase SPM dependency)
+Config/         Base.xcconfig (shared build settings; optional gitignored Local.xcconfig overrides them)
+project.yml     XcodeGen project spec (Firebase and GoogleSignIn SPM dependencies)
 .swiftlint.yml  Lint configuration
 ```
 
@@ -630,5 +649,111 @@ These are estimates of equivalent hands-on time, like the earlier tasks.
 | 7.4 | 21 new permission-gating tests | 15 min |
 | — | End-to-end UI runs for add- and edit-level supporters, fixes, build / lint | 17 min |
 | **Total** | | **3 hours (180 min)** |
+
+---
+
+## Task 8 — Calendar integration layer (Task-8)
+
+The result: a **Calendar** tab shows one day's events, with previous / next day and "Back to today". A calendar-icon menu at the top left chooses the source: a **Demo** calendar (the default, needs no permissions), **Apple Calendar** (the calendars on the device, through EventKit), or **Google Calendar**. The choice is remembered. Everything is read-only; nothing writes to a calendar. Task 9 will merge these events with fixed-time tasks into one day view.
+
+### How to try it
+
+- **Demo:** open the Calendar tab. Events repeat by weekday, so every day has something; a Friday has an all-day event.
+- **Apple:** menu → Apple Calendar → Connect, then allow access when iOS asks. If you said no before, the screen offers Open Settings.
+- **Google:** do the [Google Calendar setup](#google-calendar-setup) first, then menu → Google Calendar → Connect.
+
+### How it works
+
+- **One interface, one active source.** `CalendarService` holds the providers behind the `CalendarProvider` protocol and reads only the selected one. Reading several at once would show an event twice whenever a Google calendar is also synced into the Apple calendar. It clips results to the requested range, collapses repeated IDs and sorts by start time (all-day first).
+- **A shared event shape.** `CalendarEvent` has one convention for all-day events: midnight at the start of the first day to midnight at the end of the last day (exclusive). Each provider converts to it, and recurring events get a unique ID per occurrence.
+- **Read-only access.** Apple asks only for read access (iOS 17 full-access read). Google asks only for the `calendar.readonly` scope.
+- **Failures are explained, not silent.** Access is one of not asked yet, granted, denied, or unavailable-with-a-reason. Errors are typed (not signed in, not set up, network, server, unreadable reply) and each has a message that says what to do.
+- **The view model discards late answers.** If you flip days or sources faster than a fetch returns, a slow earlier result can't overwrite the current one.
+
+### What was built
+
+**Protocol, service, demo data (8.1 to 8.3)**
+- `CalendarProvider` gained `currentAccess()` (never prompts) and a `kind`; `CalendarTypes` holds `CalendarProviderKind`, `CalendarAccess` and `CalendarError`.
+- `CalendarService`, as above.
+- `MockCalendarProvider`: sample events by weekday (standup and lunch on weekdays, a lecture on Tuesday and Thursday, an advisor meeting on Wednesday, an all-day milestone on Friday, a gym session on Saturday, planning on Sunday).
+
+**Apple Calendar (8.4, 8.5)**
+- `NSCalendarsFullAccessUsageDescription` is set through the build settings.
+- `EventKitCalendarProvider`: requests full read access, fetches in the background, skips cancelled events, gives each recurring occurrence its own ID, and normalizes all-day events. The mapping is a plain function so it can be tested without a calendar.
+
+**Google Calendar (8.6, 8.7)**
+- The GoogleSignIn package, and `GoogleSignInAuthorizer` (a wrapper over the SDK that reuses the OAuth client ID in your Firebase plist). Before signing in it checks that the client ID and the URL scheme are set up, because the SDK can crash without the scheme; if not, the tab explains what's missing.
+- `GoogleCalendarProvider`: calls the Calendar REST API (`events.list` for the primary calendar, with recurring events expanded), follows page tokens, and maps replies to `CalendarEvent`. It handles all-day dates and times with offsets, skips cancelled and incomplete events, and turns 401 / 403 / other statuses and network failures into the typed errors. Sign-in and HTTP sit behind small protocols so this logic is tested without Google.
+- `Config/Base.xcconfig` supplies the URL scheme (`GOOGLE_REVERSED_CLIENT_ID`) to the app's Info.plist. It has a placeholder default, and `Config/Local.xcconfig` (gitignored) overrides it, so a fresh clone builds without any local setup.
+
+**The screen (8.8)**
+- `CalendarViewModel`: selected day, events, access, loading and error state; load (never prompts), connect, select source (remembered in `UserDefaults`), day navigation.
+- `CalendarView`: "All day" and "Schedule" sections, plus a prompt for each state: connect, access off (Open Settings for Apple, Try again for Google), unavailable (with the reason), no events, and loading. It's the fourth tab, owned by `HomeView`.
+
+### What was tested
+
+**95 new Swift tests, all passing (293 in total; 3 of them need calendar permission and skip without it):**
+- `CalendarEventTests` (7): which events overlap a day, including edges, zero-length and all-day events.
+- `MockCalendarProviderTests` (7): each weekday's events, the all-day event's exclusive end, weekends, interval filtering, unique IDs.
+- `CalendarServiceTests` (16): choosing and falling back between providers, only the active one is read, switching changes results, sorting (all-day first, then by end and title), dropping events outside the range, collapsing duplicates, errors reaching the caller, access passing through, and having no providers.
+- `CalendarViewModelTests` (19): loading a day, splitting all-day from timed events, never prompting on load, denied and unavailable states, errors clearing on the next good load, connecting (granted, refused, failed), choosing and remembering a source, day navigation, and **a slow earlier answer being discarded**.
+- `EventKitMappingTests` (10): per-occurrence IDs, blank titles, all-day normalization (ends at 23:59, multi-day, already at midnight, zero length), and the access-status mapping.
+- `GoogleCalendarProviderTests` (30): the request it builds (URL, parameters, bearer token, ID encoding, page token), reading timed / all-day / cancelled / untitled / incomplete events, date parsing, each error status, access and sign-in flows, paging with a safety stop, network failures, and the client-ID and URL-scheme checks.
+- `AppConfigurationTests` (2): the app declares the calendar usage text and a Google URL scheme.
+- `EventKitIntegrationTests` (4): these use a **real event store**. With calendar permission granted to the app (`xcrun simctl privacy booted grant calendar com.focusflow.app`) I ran them on the simulator and they pass: a timed event reads back with the right times and calendar name; an all-day event comes back midnight to midnight, so the all-day normalization holds against a real store; and a recurring event comes back as three occurrences with three different IDs. Without the permission they skip with that command in the message, and the no-access check runs instead. I reset the simulator's permission afterwards.
+
+**Build configuration, checked in the built app:** the Info.plist contains the calendar usage text and the Google URL scheme alongside Xcode's generated keys, and with `Config/Local.xcconfig` removed the build still succeeds with the placeholder scheme.
+
+**End-to-end check in the real UI (not committed).** I temporarily added a launch flag that boots the app on mock accounts, plus a UI test, and ran it on the simulator. The demo calendar showed a weekday's schedule and a Friday's all-day section and "Back to today" returned to today. Switching to Apple Calendar showed a real event that the test had written into the simulator's calendar, with its time and calendar name. Google showed "Connect Google Calendar", which means it found your client ID and a matching URL scheme. Tapping Connect made the real Google Sign-In SDK start: iOS asked "FocusFlow Wants to Use accounts.google.com to Sign In". I cancelled, and the app stayed up and returned to the connect prompt. I viewed the screenshots, then removed the flag and the test target.
+
+**Verification:** `swiftlint lint` reports 0 violations, and the 62 security-rule tests still pass.
+
+**Not verified:**
+- Signing in with a real Google account and reading real Google events. That needs the Calendar API turned on and the consent screen set up in your Google Cloud project (see the setup section). The request, reply parsing and error handling are tested against fakes, but not against Google's servers.
+- Apple Calendar on a physical device with your own calendars. It was checked on the simulator with an event the test created.
+- Time zones other than the simulator's. The unit tests use UTC; the simulator run used its local zone.
+
+### Known limitations
+- One source at a time, and one day at a time (no week or month view).
+- Google reads only the primary calendar. Other calendars, and sources like Outlook, aren't included.
+- Events aren't yet shown on the Focus screen or merged with tasks; that is Task 9.
+- `calendar.readonly` is a sensitive Google scope, so releasing the app to the public would need Google's app verification.
+- Changing a Google account's permissions in Google's settings can leave the app showing "Connect" until you sign in again.
+- Declined invitations aren't filtered out (cancelled events are).
+
+### Problems encountered and how they were resolved
+
+**28. `Task-8` didn't have Tasks 6 and 7.** The branch sat at `main`, which doesn't have the Task 6 and 7 work yet (it's on `Task-6`), and the plan numbering where Task 8 means calendar integration only exists there. It had no commits of its own.
+- *Resolution:* fast-forwarded it to `Task-6`, which moves the branch pointer without losing anything. Until Task 6 is merged, a pull request for this branch will include those commits. A GitHub Desktop stash of your uncommitted plan edit on `Task-6` was left untouched.
+
+**29. A compile error and lint warnings in the first draft.** `CalendarService`'s initializer read a property before all properties were set, and lint flagged a six-parameter function, nested types two levels deep, and long lines.
+- *Resolution:* use local values first, pass the EventKit fields as one small struct, move the JSON types to file level, and wrap the long lines.
+
+**30. Three test-code compile errors.** An `await` inside an assertion isn't allowed, a default argument can't call a main-actor initializer, and a local `response` shadowed the helper that made it.
+- *Resolution:* await first, make the arguments optional, rename the helper.
+
+**31. Google's URL scheme can't be set with the generated Info.plist (found while planning, not a failure).** The app's Info.plist is generated from build settings, which can't express the list of URL schemes that Google sign-in needs, and the value is specific to each developer's Google client.
+- *Resolution:* XcodeGen writes a small `Config/Info.plist` (gitignored) that Xcode merges with the generated keys, and the scheme comes from a build setting with a placeholder default in `Config/Base.xcconfig` and an optional `Config/Local.xcconfig` override. I checked the merged result in the built app, and that a fresh clone builds. I wrote your local override from the `REVERSED_CLIENT_ID` in your own plist; the file is gitignored.
+
+**32. The EventKit integration tests can't run without a permission the test app doesn't have by default.**
+- *Resolution:* they skip with the exact `simctl` command to grant it, I ran them once with permission granted and reset it afterwards, and the no-access path is tested in a normal run.
+
+### Effort Timeline about 7 hours
+
+These are estimates of equivalent hands-on time, like the earlier tasks. This is a large task, so it runs longer than the 3-hour ones.
+
+| Sub-task | Work | Est. time |
+| --- | --- | --- |
+| 8.1 | Refine `CalendarProvider`; `CalendarProviderKind`, `CalendarAccess`, `CalendarError`; `CalendarEvent` overlap rule | 25 min |
+| 8.2 | `MockCalendarProvider` and its sample data | 20 min |
+| 8.3 | `CalendarService` (selection, clipping, de-duplicating, sorting) | 25 min |
+| 8.4 | Usage description, `Config/` xcconfig, generated Info.plist and URL scheme, checking the merge | 30 min |
+| 8.5 | `EventKitCalendarProvider` and its mapping | 40 min |
+| 8.6 | GoogleSignIn package, `GoogleSignInAuthorizer`, setup checks | 40 min |
+| 8.7 | `GoogleCalendarProvider` (request, paging, parsing, errors) | 55 min |
+| 8.8 | `CalendarViewModel`, `CalendarView`, the Calendar tab wiring | 60 min |
+| 8.9 | 95 new tests, fakes, and the EventKit integration tests | 80 min |
+| — | Branch sync, end-to-end UI checks (demo, Apple, Google connect), fixes, build / lint | 45 min |
+| **Total** | | **about 7 hours (420 min)** |
 
 ---
