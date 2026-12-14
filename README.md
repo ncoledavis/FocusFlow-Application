@@ -754,6 +754,6 @@ These are estimates of equivalent hands-on time, like the earlier tasks. This is
 | 8.8 | `CalendarViewModel`, `CalendarView`, the Calendar tab wiring | 60 min |
 | 8.9 | 95 new tests, fakes, and the EventKit integration tests | 80 min |
 | — | Branch sync, end-to-end UI checks (demo, Apple, Google connect), fixes, build / lint | 45 min |
-| **Total** | | **about 7 hours (420 min)** |
+| **Total** | | ** 7 hours ** |
 
 ---
