@@ -1,0 +1,10 @@
+// Build settings shared by every build. Works as-is with no local setup.
+
+// The URL scheme Google Sign-In returns to after the sign-in page. It must be the
+// REVERSED_CLIENT_ID from your GoogleService-Info.plist. This placeholder keeps
+// the app building; real Google sign-in needs your value in Config/Local.xcconfig
+// (see README, "Google Calendar setup").
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.not-configured
+
+// Per-developer overrides. Gitignored, and optional (the "?" ignores a missing file).
+#include? "Local.xcconfig"

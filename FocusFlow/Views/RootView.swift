@@ -6,20 +6,36 @@ struct RootView: View {
     @StateObject private var session: SessionViewModel
     private let authService: AuthService
     private let taskRepository: TaskRepository
+    private let linkRepository: LinkRepository
     private let notificationService: NotificationService
+    private let calendarService: CalendarService
 
-    init(authService: AuthService, taskRepository: TaskRepository, notificationService: NotificationService) {
+    init(
+        authService: AuthService,
+        taskRepository: TaskRepository,
+        linkRepository: LinkRepository,
+        notificationService: NotificationService,
+        calendarService: CalendarService
+    ) {
         self.authService = authService
         self.taskRepository = taskRepository
+        self.linkRepository = linkRepository
         self.notificationService = notificationService
+        self.calendarService = calendarService
         _session = StateObject(wrappedValue: SessionViewModel(authService: authService))
     }
 
     var body: some View {
         Group {
             if let user = session.currentUser {
-                HomeView(user: user, taskRepository: taskRepository, notificationService: notificationService)
-                    .id(user.id)
+                HomeView(
+                    user: user,
+                    taskRepository: taskRepository,
+                    linkRepository: linkRepository,
+                    notificationService: notificationService,
+                    calendarService: calendarService
+                )
+                .id(user.id)
                     .environmentObject(session)
             } else {
                 AuthView(authService: authService)
@@ -33,7 +49,9 @@ struct RootView: View {
     RootView(
         authService: MockAuthService(),
         taskRepository: MockTaskRepository(),
-        notificationService: MockNotificationService()
+        linkRepository: MockLinkRepository(),
+        notificationService: MockNotificationService(),
+        calendarService: CalendarService(providers: [MockCalendarProvider()])
     )
 }
 
@@ -43,6 +61,8 @@ struct RootView: View {
             startingUser: AppUser(id: "preview", email: "demo@focusflow.app")
         ),
         taskRepository: MockTaskRepository(),
-        notificationService: MockNotificationService()
+        linkRepository: MockLinkRepository(),
+        notificationService: MockNotificationService(),
+        calendarService: CalendarService(providers: [MockCalendarProvider()])
     )
 }
